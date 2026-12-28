@@ -2630,6 +2630,28 @@ function setupEventListeners() {
             return { masp, numero_admissao };
         }
 
+        // ==================== NORMALIZAR VALOR E DATA ====================
+        // Aceita "1.207,75", "1207,75" e "1207.75" -> 1207.75
+        function parseValorRemuneracao(valorRaw) {
+            let str = (valorRaw ?? '').toString().replace(/[R$\s]/g, '');
+
+            if (str.includes(',')) {
+                // Vírgula é o decimal; pontos são separadores de milhar
+                str = str.replace(/\./g, '').replace(',', '.');
+            } else if (/^-?\d{1,3}(\.\d{3})+$/.test(str)) {
+                // Só pontos em grupos de 3 dígitos: "1.207" -> 1207
+                str = str.replace(/\./g, '');
+            }
+            // Caso contrário, o ponto já é o decimal: "1207.75"
+
+            return parseFloat(str) || 0;
+        }
+
+        // "2025-06-09 00:00:00" -> "2025-06-09"
+        function removerHorario(dataRaw) {
+            return (dataRaw || '').toString().trim().replace(/[ T]\d{2}:\d{2}(:\d{2})?.*$/, '');
+        }
+
         // ==================== CARREGAR DADOS DO GITHUB ====================
         async function loadYearData(year) {
             // Verificar se já temos os dados em cache
@@ -2723,17 +2745,7 @@ function setupEventListeners() {
                                     const orgao = (rowNormalized['orgao'] || '').trim();
 
                                     // Converter valor_remuneracao para número
-                                    let valorRemuneracao = 0;
-                                    const valorRaw = rowNormalized['valor_remuneracao'] || '0';
-                                    if (valorRaw) {
-                                        // Formato brasileiro: 1.311,51
-                                        const valorStr = valorRaw.toString()
-                                            .replace(/R\$/g, '')
-                                            .replace(/\./g, '')  // Remove pontos dos milhares
-                                            .replace(',', '.')   // Substitui vírgula decimal por ponto
-                                            .trim();
-                                        valorRemuneracao = parseFloat(valorStr) || 0;
-                                    }
+                                    const valorRemuneracao = parseValorRemuneracao(rowNormalized['valor_remuneracao']);
 
                                     // Obter nome do estagiário
                                     const nome_estagiario = (rowNormalized['nome_estagiario'] || '').trim();
@@ -2749,8 +2761,8 @@ function setupEventListeners() {
                                         numero_admissao,
                                         codigo_situacao_funcional: rowNormalized['codigo_situacao_funcional'] || '',
                                         situacao_funcional: rowNormalized['situacao_funcional'] || '',
-                                        data_inicio: (rowNormalized['data_inicio'] || '').trim(),
-                                        data_fim: (rowNormalized['data_fim'] || '').trim(),
+                                        data_inicio: removerHorario(rowNormalized['data_inicio']),
+                                        data_fim: removerHorario(rowNormalized['data_fim']),
                                         codigo_orgao: rowNormalized['codigo_orgao'] || '',
                                         orgao: orgao,
                                         sigla_orgao: sigla_orgao,
